@@ -76,8 +76,12 @@ Raspberry Pi Connect's remote shell). Strap: `WHOOP 5AM0775250`, address `EB:1C:
 - **Heart rate needs the strap on the wrist**; off-wrist it sends nothing.
 - **Bluetooth was soft-blocked** on this Pi and the block came back after a reboot; `sudo rfkill unblock bluetooth`
   then `bluetoothctl power on` fixed it for the session. A boot-time fix is still needed before running as a service.
-- **Still to do:** persistent Bluetooth unblock, service files (they still say user `pi` and `/home/pi`), Tailscale,
-  `.env` profile values, then real overnight data and the history-decoding probe.
+- **Done the same evening:** `scripts/install-services.sh` installed `loop-bluetooth-on` (unblock + power on at boot),
+  `loop-server` and `loop-collector` for user `sbalajiiyer` in `/home/sbalajiiyer/loop`, with the collector listen-only
+  (`--no-history`), plus the 03:15 backup cron. Passwordless sudo for that user via `/etc/sudoers.d/010-loop-nopasswd`
+  (at the owner's request). Tailscale installed; dashboard at **https://loop.tail31d9f7.ts.net** (tailnet only).
+  `.env`: `LOOP_AGE=41`, `LOOP_SLEEP_NEED_HOURS=7`, `LOOP_BASE_URL` set.
+- **Still to do:** a first real night of data; then the history-decoding probe; then decide on the WHOOP/Oura API baselines.
 - `loop/tools/probe_strap.py` is a read-only probe (`--hello` adds only allow-listed commands 14 and 3).
 
 ---
