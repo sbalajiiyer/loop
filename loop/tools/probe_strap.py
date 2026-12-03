@@ -3,7 +3,7 @@
 Connects, lists services and characteristics, then tries to subscribe to the standard
 heart-rate measurement (0x2A37) with no CLIENT_HELLO and no pairing, and prints the
 first few notifications. Without --hello it never writes to the strap; with --hello it sends only the
-session-start frame and command 14 (both on the safety allow-list).
+session-start frame and commands 14 and 3 (all on the safety allow-list).
 
     python -m loop.tools.probe_strap [--address XX:..] [--seconds 25]
 """
@@ -48,12 +48,15 @@ async def probe(address: str, seconds: float, hello: bool) -> None:
             # Session start + "turn on heart-rate broadcast" (command 14), both on the
             # safety allow-list. Also listen on the strap's own channels.
             frames = {"n": 0}
+            types: dict[int, int] = {}
             asm = {name: FrameAssembler() for name in P.NOTIFY_CHARS}
 
             def make(name):
                 def cb(_, data: bytearray) -> None:
                     frames["n"] += 1
                     pts = [f.packet_type for f in asm[name].feed(bytes(data))]
+                    for t in pts:
+                        types[t] = types.get(t, 0) + 1
                     if frames["n"] <= 12:
                         print(f"{name}: {bytes(data).hex()[:60]} types={pts}", flush=True)
                 return cb
@@ -64,7 +67,8 @@ async def probe(address: str, seconds: float, hello: bool) -> None:
                 except Exception as e:  # noqa: BLE001
                     print(f"no {name} channel: {type(e).__name__}", flush=True)
             for label, payload, resp in (("hello (no response)", P.CLIENT_HELLO, False),
-                                         ("cmd 14 on", build_frame(bytes([P.PT_COMMAND, 2, P.CMD_TOGGLE_GENERIC_HR_PROFILE, 1])), False)):
+                                         ("cmd 14 on", build_frame(bytes([P.PT_COMMAND, 2, P.CMD_TOGGLE_GENERIC_HR_PROFILE, 1])), False),
+                                         ("cmd 3 on", build_frame(bytes([P.PT_COMMAND, 3, P.CMD_TOGGLE_REALTIME_HR, 1])), False)):
                 try:
                     await asyncio.wait_for(c.write_gatt_char(P.CHAR_CMD_TO_STRAP, payload, response=resp), 10)
                     print(f"sent {label}", flush=True)
@@ -73,7 +77,7 @@ async def probe(address: str, seconds: float, hello: bool) -> None:
                 await asyncio.sleep(2)
         await asyncio.sleep(seconds)
         print(f"RESULT notifications={got['n']} with_beat_intervals={got['rr']}"
-              + (f" strap_frames={frames['n']}" if hello else ""), flush=True)
+              + (f" strap_frames={frames['n']} packet_types={types}" if hello else ""), flush=True)
 
 
 def main() -> None:
