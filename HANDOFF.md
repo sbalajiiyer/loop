@@ -58,6 +58,30 @@ per metric, from our own scores. Comparisons moved to a separate Compare screen.
 
 ---
 
+## Strap test results (2026-12-02): passed
+
+First real test on the Pi Zero 2 W (hostname `loop`, user `sbalajiiyer`, IP 192.168.1.173, reached through
+Raspberry Pi Connect's remote shell). Strap: `WHOOP 5AM0775250`, address `EB:1C:32:32:BA:34`.
+
+- **Beat intervals work.** A 150-second run of `loop.ble.whoop_mg run --no-history` at rest stored 135 heart-rate
+  seconds, 126 of them (93%) with R-R intervals (165 values, 690–780 ms at 80–84 bpm). HRV, Recovery and breathing
+  rate are therefore possible from our own data.
+- **The protocol notes are right.** The service layout matches `protocol.py`; CLIENT_HELLO, command 14 and command 3
+  all got type-36 responses that our frame parser decoded with valid CRCs; command 3 starts type-40 realtime records
+  (u32 unix time at payload offset 2, bpm at offset 8).
+- **Pairing is required** before the strap's own channels or the heart-rate broadcast work. `bluetoothctl pair` with
+  the NoInputNoOutput agent fails (AuthenticationFailed). What worked: strap in pairing mode (off wrist, tap with two
+  fingers until flashing blue only), then `bluetoothctl remove`, an interactive `bluetoothctl` session with
+  `agent KeyboardDisplay` + `default-agent` + `pair EB:1C:32:32:BA:34`, then `trust`.
+- **Heart rate needs the strap on the wrist**; off-wrist it sends nothing.
+- **Bluetooth was soft-blocked** on this Pi and the block came back after a reboot; `sudo rfkill unblock bluetooth`
+  then `bluetoothctl power on` fixed it for the session. A boot-time fix is still needed before running as a service.
+- **Still to do:** persistent Bluetooth unblock, service files (they still say user `pi` and `/home/pi`), Tailscale,
+  `.env` profile values, then real overnight data and the history-decoding probe.
+- `loop/tools/probe_strap.py` is a read-only probe (`--hello` adds only allow-listed commands 14 and 3).
+
+---
+
 ## 1. Goal and requirements
 
 **Goal:** pull my own WHOOP and Oura data myself, see it in one high-quality dashboard
